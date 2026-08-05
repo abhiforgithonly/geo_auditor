@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GEO Auditor — are AI engines recommending you?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Inter+Tight:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#131A2A; --ink-2:#1E2739; --ink-3:#39445C;
+  --paper:#EEF1F6; --card:#FFFFFF; --line:#D3DAE6;
+  --mute:#5D6880;
+  --cited:#0E9F6E; --named:#C87F16; --absent:#D8443C;
+  --accent:#3F5EF0;
+  --r:4px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:'Inter Tight',system-ui,sans-serif; font-size:16px; line-height:1.55;
+}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+h1,h2,h3,.disp{font-family:'Bricolage Grotesque','Inter Tight',sans-serif; letter-spacing:-.02em; margin:0}
+a{color:var(--accent)}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--mute)}
+
+/* ---------- masthead + console ---------- */
+.top{background:var(--ink);color:#E6EAF2;padding:22px 0 0}
+.brandrow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:800;color:#fff}
+.brandrow .eyebrow{color:#8A96B0}
+.console{padding:34px 0 40px}
+.console h1{font-size:clamp(28px,5vw,46px);font-weight:800;line-height:1.05;color:#fff;max-width:17ch}
+.console p.lede{color:#A7B2C9;max-width:56ch;margin:14px 0 26px;font-size:17px}
+.inputrow{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+input[type=text]{
+  flex:1 1 320px;min-width:0;background:#0C1220;border:1px solid #2C3852;color:#fff;
+  padding:15px 16px;border-radius:var(--r);font-size:16px;font-family:'IBM Plex Mono',monospace;
+}
+input[type=text]::placeholder{color:#5A6580}
+input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+button{font-family:inherit;cursor:pointer;border-radius:var(--r);border:1px solid transparent}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.run{background:#fff;color:var(--ink);padding:15px 26px;font-weight:600;font-size:16px}
+.run:hover{background:#DDE3F0}
+.run[disabled]{opacity:.5;cursor:wait}
+.samples{margin-top:14px;font-size:13px;color:#8A96B0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.samples button{background:none;border:1px solid #2C3852;color:#A7B2C9;padding:4px 10px;font-size:12px;
+  font-family:'IBM Plex Mono',monospace}
+.samples button:hover{border-color:#5A6580;color:#fff}
+
+/* ---------- progress ---------- */
+.progress{display:none;padding:0 0 34px}
+.progress.on{display:block}
+.plog{background:#0C1220;border:1px solid #2C3852;border-radius:var(--r);padding:16px 18px;
+  font-family:'IBM Plex Mono',monospace;font-size:13px;color:#8A96B0;min-height:120px}
+.plog div{padding:2px 0}
+.plog div:last-child{color:#fff}
+.plog div:last-child::after{content:'▌';animation:blink 1s steps(2) infinite;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+.err{background:#3A1614;border:1px solid #7A2C27;color:#FFC9C5;padding:14px 16px;border-radius:var(--r);
+  font-size:15px;margin-top:14px}
+
+/* ---------- report ---------- */
+main{display:none;padding:0 0 80px}
+main.on{display:block}
+section{margin-top:44px}
+h2{font-size:13px;font-family:'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--mute);font-weight:500;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:22px}
+
+.verdict{background:var(--ink-2);border:1px solid #33405C;color:#fff;border-radius:var(--r);padding:30px;margin-top:-26px;
+  display:grid;grid-template-columns:170px 1fr;gap:30px;align-items:start}
+.score{font-family:'Bricolage Grotesque',sans-serif;font-size:76px;font-weight:800;line-height:.85;
+  letter-spacing:-.04em}
+.score span{font-size:22px;color:#8A96B0;letter-spacing:0}
+.gradeline{margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.1em;
+  text-transform:uppercase}
+.headline{font-size:21px;line-height:1.4;font-family:'Bricolage Grotesque',sans-serif;font-weight:400}
+.subtle{color:#8A96B0;font-size:13px;margin-top:14px}
+.subtle a{color:#9FB2FF}
+
+/* signature: the weighted score bar */
+.bar{display:flex;height:64px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--card)}
+.seg{position:relative;border-right:1px solid var(--line);display:flex;align-items:flex-end;
+  background:repeating-linear-gradient(45deg,#F5F7FA 0 6px,#EDF0F5 6px 12px)}
+.seg:last-child{border-right:0}
+.fill{width:100%;background:var(--ink);transition:height .9s cubic-bezier(.2,.8,.2,1)}
+.barlabels{display:flex;margin-top:8px}
+.barlabels div{padding-right:10px;font-size:11.5px;color:var(--mute);line-height:1.3}
+.barlabels b{display:block;color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:12px}
+.mathline{margin-top:14px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--mute);
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;
+  line-height:1.7;word-break:break-word}
+.mathline b{color:var(--ink)}
+
+/* probe strip */
+.probes{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.probe{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.probe .band{padding:6px 14px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;
+  text-transform:uppercase;color:#fff;display:flex;justify-content:space-between;gap:8px}
+.b-absent{background:var(--absent)} .b-named{background:var(--named)} .b-cited{background:var(--cited)}
+.b-mock{background:#7C879E}
+.probe .q{padding:14px;font-size:15px;font-weight:500}
+.probe .body{padding:0 14px 14px;font-size:13px;color:var(--mute)}
+.probe .body b{color:var(--ink);font-weight:600}
+.quote{border-left:2px solid var(--line);padding-left:10px;margin-top:8px;font-size:12.5px;color:var(--ink-3)}
+
+/* fixes */
+.fix{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}
+.fixhead{display:flex;gap:14px;padding:16px 18px;align-items:baseline;flex-wrap:wrap}
+.rank{font-family:'IBM Plex Mono',monospace;font-size:12px;color:#fff;background:var(--ink);
+  padding:2px 8px;border-radius:2px}
+.fixhead h3{font-size:17px;flex:1 1 240px;font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:11px}
+.tag{border:1px solid var(--line);padding:2px 7px;border-radius:2px;color:var(--mute)}
+.tag.gain{border-color:#B9D9C8;background:#EAF7F1;color:#0B6B4A}
+.tag.block{border-color:#F0BDB9;background:#FDEDEC;color:#A32C24}
+.fixbody{padding:0 18px 18px;border-top:1px solid var(--line);padding-top:14px}
+.fixbody p{margin:0 0 10px;color:var(--ink-3);font-size:14.5px}
+ol.steps{margin:0 0 12px;padding-left:20px;font-size:14.5px;color:var(--ink-3)}
+ol.steps li{margin-bottom:5px}
+.snip{position:relative;background:var(--ink);border-radius:var(--r);margin-top:10px}
+.snip .cap{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;
+  border-bottom:1px solid #2C3852;font-family:'IBM Plex Mono',monospace;font-size:11px;color:#8A96B0}
+.snip pre{margin:0;padding:12px;overflow-x:auto;color:#DCE3F2;font-family:'IBM Plex Mono',monospace;
+  font-size:12.5px;line-height:1.5}
+.copy{background:#2C3852;color:#DCE3F2;font-size:11px;padding:4px 10px;font-family:'IBM Plex Mono',monospace}
+.copy:hover{background:#3D4C6D}
+
+/* categories */
+details.cat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px}
+details.cat>summary{padding:16px 18px;cursor:pointer;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  list-style:none}
+details.cat>summary::-webkit-details-marker{display:none}
+summary h3{font-size:17px;flex:1 1 200px;font-weight:600}
+.catscore{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--mute)}
+.meter{width:110px;height:7px;background:#E4E9F1;border-radius:99px;overflow:hidden;flex:0 0 auto}
+.meter i{display:block;height:100%;background:var(--ink)}
+.catbody{padding:0 18px 18px;border-top:1px solid var(--line)}
+.catbody>p.blurb{color:var(--mute);font-size:14px;margin:12px 0 4px}
+.check{border-top:1px solid var(--line);padding:18px 0}
+.check:first-of-type{border-top:0}
+.checkhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
+.checkhead h4{margin:0;font-size:16px;font-family:'Bricolage Grotesque',sans-serif;font-weight:600;flex:1 1 200px}
+.pill{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+  padding:2px 8px;border-radius:2px;color:#fff}
+.p-pass{background:var(--cited)} .p-warn{background:var(--named)} .p-fail{background:var(--absent)}
+.p-skipped{background:#8A96B0}
+.check p.mean{font-size:14.5px;color:var(--ink-3);margin:0 0 12px}
+table.ev{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:10px}
+table.ev td{border-top:1px solid var(--line);padding:8px 0;vertical-align:top}
+table.ev td:first-child{width:34%;padding-right:14px;color:var(--mute)}
+table.ev .src{display:block;font-family:'IBM Plex Mono',monospace;font-size:11.5px;margin-top:3px;
+  word-break:break-all}
+table.ev pre{background:var(--paper);border:1px solid var(--line);border-radius:2px;padding:8px;
+  margin:6px 0 0;font-family:'IBM Plex Mono',monospace;font-size:11.5px;white-space:pre-wrap;
+  max-height:150px;overflow:auto}
+.jargon{font-size:13px;color:var(--mute);border-left:2px solid var(--line);padding-left:10px;margin:10px 0}
+.jargon b{color:var(--ink)}
+.note{font-size:13.5px;color:var(--mute);background:var(--paper);padding:10px 12px;border-radius:2px}
+
+.meta{font-size:13px;color:var(--mute);display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:14px}
+.meta b{display:block;color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:14px}
+.mockwarn{background:#FFF6E5;border:1px solid #EBCF95;color:#7A5410;padding:12px 14px;border-radius:var(--r);
+  font-size:14px;margin-bottom:18px}
+.modenote{background:#EDF1FB;border:1px solid #BFCCEC;color:#2B3C6B;padding:12px 14px;
+  border-radius:var(--r);font-size:14px;margin-bottom:18px}
+.modenote em{font-style:italic}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.actions button,.actions a{background:var(--ink);color:#fff;padding:11px 18px;font-size:14px;font-weight:500;
+  text-decoration:none;border-radius:var(--r);display:inline-block;border:1px solid var(--ink)}
+.actions .ghost{background:transparent;color:var(--ink)}
+footer{padding:30px 0;color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin-top:40px}
+@media (max-width:640px){
+  .verdict{grid-template-columns:1fr;gap:18px;padding:22px}
+  .score{font-size:60px}
+  .barlabels div{font-size:10px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <div class="brandrow">
+      <div class="brand">GEO Auditor</div>
+      <div class="eyebrow">Generative Engine Optimisation · v1.0</div>
+    </div>
+    <div class="console">
+      <h1>Google isn't the only place people search anymore.</h1>
+      <p class="lede">Enter a website. We check whether AI engines can read it, whether they
+        understand it, and whether they actually recommend it — then hand back the fixes,
+        in the order worth doing them.</p>
+      <div class="inputrow">
+        <input id="url" type="text" placeholder="yourbusiness.com" autocomplete="off" spellcheck="false" />
+        <button class="run" id="go">Run the audit</button>
+      </div>
+      <div class="samples">
+        <span>Try:</span>
+        <button data-u="stripe.com">stripe.com</button>
+        <button data-u="basecamp.com">basecamp.com</button>
+        <button data-u="npmjs.com">npmjs.com</button>
+      </div>
+    </div>
+    <div class="progress" id="prog">
+      <div class="plog" id="plog"></div>
+      <div id="errbox"></div>
+    </div>
+  </div>
+</div>
+
+<main id="report">
+  <div class="wrap">
+    <div class="verdict">
+      <div>
+        <div class="score mono" id="score">—<span>/100</span></div>
+        <div class="gradeline" id="grade"></div>
+      </div>
+      <div>
+        <div class="headline" id="headline"></div>
+        <div class="subtle" id="meta1"></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a id="pdf" href="#" download>Download the PDF</a>
+      <button class="ghost" id="expandall">Open every check</button>
+      <button class="ghost" id="again">Audit another site</button>
+    </div>
+
+    <section>
+      <h2>How the score was calculated</h2>
+      <div id="mockwarn"></div>
+      <div class="bar" id="bar"></div>
+      <div class="barlabels" id="barlabels"></div>
+      <div class="mathline mono" id="math"></div>
+    </section>
+
+    <section>
+      <h2 id="probeh2">What the engines said when we asked</h2>
+      <p id="probeintro" style="margin:-8px 0 18px;color:var(--mute);font-size:14.5px"></p>
+      <div class="probes" id="probes"></div>
+    </section>
+
+    <section>
+      <h2>Fix these first</h2>
+      <div id="fixes"></div>
+    </section>
+
+    <section>
+      <h2>Every check, with the evidence</h2>
+      <div id="cats"></div>
+    </section>
+
+    <section>
+      <h2>How this audit was run</h2>
+      <div class="meta" id="runmeta"></div>
+      <footer id="pages"></footer>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Works whether you open this file directly or let the API serve it at :8000
+const API = (location.protocol === 'file:' || location.port !== '8000') ? 'http://127.0.0.1:8000' : '';
+
+document.querySelectorAll('.samples button').forEach(b =>
+  b.onclick = () => { $('#url').value = b.dataset.u; start(); });
+$('#go').onclick = start;
+$('#url').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+$('#again').onclick = () => { $('#report').classList.remove('on'); $('#url').focus();
+  window.scrollTo({top:0,behavior:'smooth'}); };
+
+let timer = null;
+
+async function start(){
+  const url = $('#url').value.trim();
+  if(!url) return $('#url').focus();
+  clearInterval(timer);
+  $('#go').disabled = true; $('#go').textContent = 'Auditing…';
+  $('#report').classList.remove('on');
+  $('#prog').classList.add('on'); $('#errbox').innerHTML = '';
+  $('#plog').innerHTML = '<div>Requesting audit…</div>';
+  try{
+    const r = await fetch(API + '/api/audit', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({url})});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.detail || 'Could not start the audit');
+    poll(j.job_id);
+  }catch(e){ fail(e.message); }
+}
+
+function poll(id){
+  timer = setInterval(async () => {
+    try{
+      const r = await fetch(API + '/api/audit/' + id);
+      const j = await r.json();
+      if(j.state === 'running'){
+        $('#plog').innerHTML = (j.log||[]).map(l => `<div>${esc(l)}</div>`).join('');
+        $('#plog').scrollTop = 1e6;
+      } else if(j.state === 'error'){
+        clearInterval(timer); fail(j.error);
+      } else {
+        clearInterval(timer); done(j);
+      }
+    }catch(e){ clearInterval(timer); fail('Lost contact with the audit server. Is it still running?'); }
+  }, 900);
+}
+
+function fail(msg){
+  $('#go').disabled = false; $('#go').textContent = 'Run the audit';
+  $('#errbox').innerHTML = `<div class="err"><b>Audit stopped.</b> ${esc(msg)}</div>`;
+}
+
+function done(job){
+  $('#go').disabled = false; $('#go').textContent = 'Run the audit';
+  $('#prog').classList.remove('on');
+  render(job.report, job.pdf);
+  $('#report').classList.add('on');
+  $('#report').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* ------------------------------------------------------------------ render */
+function render(r, pdf){
+  $('#score').innerHTML = `${Math.round(r.overall_score)}<span>/100</span>`;
+  $('#grade').textContent = `Grade ${r.grade} — ${r.grade_label}`;
+  $('#headline').textContent = r.headline;
+  $('#meta1').innerHTML = `${esc(r.business_name)} · <a href="${esc(r.final_url)}" target="_blank"
+    rel="noopener">${esc(r.final_url)}</a> · ${esc(r.generated_at)} · ${r.run_meta.pages_read} pages read`;
+  $('#pdf').href = pdf ? API + '/api/report/' + pdf : '#';
+  $('#pdf').style.display = pdf ? '' : 'none';
+
+  const mocked = r.run_meta.mocked || [];
+  let banners = '';
+  if (mocked.length) banners += `<div class="mockwarn"><b>Not everything here is live.</b>
+    Skipped or simulated: ${esc(mocked.join(', '))} \u2014
+    ${esc(r.run_meta.mock_reason || 'reason unavailable')}.
+    Skipped checks are left out of the score rather than guessed at.</div>`;
+  if (!r.run_meta.web_search && r.probe_summary.total && !r.probe_summary.is_mock)
+    banners += `<div class="modenote"><b>Recall mode.</b> The AI models were asked your
+      customers' questions with no web access, so this report measures whether they
+      <em>already know</em> your business from training data. It does not measure whether
+      engines cite your site today \u2014 that needs live mode, which uses a paid web-search
+      plugin. Everything outside the engine section is measured directly from your site
+      either way.</div>`;
+  $('#mockwarn').innerHTML = banners;
+
+  // ---- weighted bar: width = weight, fill height = how much of it you earned
+  $('#bar').innerHTML = r.categories.map(c =>
+    `<div class="seg" style="width:${c.weight*100}%" title="${esc(c.name)}">
+       <div class="fill" style="height:0%" data-h="${c.score}%"></div></div>`).join('');
+  requestAnimationFrame(() => document.querySelectorAll('.fill')
+    .forEach(f => f.style.height = f.dataset.h));
+  $('#barlabels').innerHTML = r.categories.map(c =>
+    `<div style="width:${c.weight*100}%"><b>${c.points}/${c.max_points}</b>${esc(c.name)}</div>`).join('');
+  $('#math').innerHTML = r.categories.map(c =>
+    `${c.score}% &times; ${Math.round(c.weight*100)} = ${c.points}`).join(' &nbsp;+&nbsp; ')
+    + ` &nbsp;=&nbsp; <b>${r.overall_score} / 100</b>`;
+
+  // ---- probes
+  const ps = r.probe_summary;
+  $('#probeintro').textContent = ps.is_mock
+    ? 'No model was queried, so nothing below is a real result.'
+    : (ps.web_search
+        ? `We asked ${ps.engines} live AI engine(s) ${ps.total} question(s) a customer would ask — `
+          + `without naming the business. It appeared in ${ps.appearances}, and was cited as a `
+          + `source in ${ps.citations}.`
+        : `We asked ${ps.engines} AI model(s) ${ps.total} question(s) a customer would ask — without `
+          + `naming the business, and without letting them search the web. It came up in `
+          + `${ps.appearances}. These answers come from training data, so they show what AI has `
+          + `learned about you over time, not what it would find on your site today.`);
+  $('#probeh2').textContent = ps.web_search
+    ? 'What the engines said when we asked'
+    : 'What AI models already know about you';
+  $('#probes').innerHTML = (r.probes||[]).map(p => {
+    if(p.error && !p.is_mock) return '';
+    const k = p.is_mock ? 'mock' : (p.cited ? 'cited' : (p.mentioned ? 'named' : 'absent'));
+    const label = p.is_mock ? 'No result'
+      : (p.cited ? 'Cited as a source'
+      : (p.mentioned ? 'Named in the answer'
+      : (p.web_search ? 'Not mentioned' : 'Not known to this model')));
+    return `<article class="probe">
+      <div class="band b-${k}"><span>${label}</span><span>${esc(p.engine_label)}</span></div>
+      <div class="q">“${esc(p.query)}”</div>
+      <div class="body">
+        ${p.competitors?.length ? `<b>${p.mentioned ? 'Named alongside:' : 'It recommended instead:'}</b> ${esc(p.competitors.slice(0,4).join(', '))}` : ''}
+        ${p.answer_excerpt ? `<div class="quote">${esc(p.answer_excerpt.slice(0,300))}…</div>` : ''}
+      </div></article>`;
+  }).join('') || '<p style="color:var(--mute)">No probe results.</p>';
+
+  // ---- priority fixes
+  $('#fixes').innerHTML = (r.priorities||[]).slice(0,8).map(p => `
+    <article class="fix">
+      <div class="fixhead">
+        <span class="rank">${p.rank}</span>
+        <h3>${esc(p.title)}</h3>
+        <div class="tags">
+          ${p.blocker ? '<span class="tag block">Blocks everything else</span>' : ''}
+          <span class="tag gain">+${p.impact} points</span>
+          <span class="tag">${esc(p.effort_label)}</span>
+          <span class="tag">${esc(p.when)}</span>
+        </div>
+      </div>
+      <div class="fixbody">
+        <p>${esc(p.summary)} <span style="color:var(--mute)">(from “${esc(p.check_name)}”)</span></p>
+        ${p.steps?.length ? `<ol class="steps">${p.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+        ${snippet(p.snippet, p.snippet_caption, p.snippet_lang)}
+      </div>
+    </article>`).join('');
+
+  // ---- categories
+  $('#cats').innerHTML = r.categories.map(c => `
+    <details class="cat">
+      <summary>
+        <h3>${esc(c.name)}</h3>
+        <div class="meter"><i style="width:${c.score}%"></i></div>
+        <span class="catscore">${c.score}% · ${c.points}/${c.max_points} pts</span>
+      </summary>
+      <div class="catbody">
+        <p class="blurb">${esc(c.blurb)}</p>
+        ${c.checks.map(check).join('')}
+      </div>
+    </details>`).join('');
+
+  $('#runmeta').innerHTML = [
+    ['Pages read', r.run_meta.pages_read],
+    ['Checks run', r.run_meta.checks_run],
+    ['Checks skipped', r.run_meta.checks_skipped],
+    ['robots.txt found', r.run_meta.robots_found ? 'yes' : 'no'],
+    ['URLs in sitemap', r.run_meta.sitemap_urls],
+    ['OpenRouter key', r.run_meta.llm_openrouter ? 'yes' : 'no'],
+    ['Probe mode', r.run_meta.probe_mode || 'recall'],
+  ].map(([k,v]) => `<div><b>${esc(v)}</b>${esc(k)}</div>`).join('');
+  $('#pages').innerHTML = 'Pages read: ' + (r.pages_crawled||[])
+    .map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>`).join(' · ');
+
+  bindCopy();
+}
+
+function check(ch){
+  if(ch.status === 'skipped')
+    return `<div class="check"><div class="checkhead"><h4>${esc(ch.name)}</h4>
+      <span class="pill p-skipped">Skipped</span></div>
+      <div class="note">${esc(ch.note || 'Skipped.')}</div></div>`;
+  const jargon = Object.entries(ch.jargon||{}).map(([t,d]) =>
+    `<div class="jargon"><b>${esc(t)}</b> — ${esc(d)}</div>`).join('');
+  const ev = (ch.evidence||[]).map(e => `<tr>
+      <td>${esc(e.label)}</td>
+      <td>${esc(e.value)}
+        ${e.where ? `<a class="src" href="${esc(e.where)}" target="_blank" rel="noopener">${esc(e.where)}</a>`:''}
+        ${e.snippet ? `<pre>${esc(e.snippet)}</pre>`:''}</td></tr>`).join('');
+  const fix = ch.fix && ch.score < 100 ? `
+    <p style="margin:12px 0 6px"><b>Fix:</b> ${esc(ch.fix.summary)}</p>
+    ${ch.fix.steps?.length ? `<ol class="steps">${ch.fix.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
+    ${snippet(ch.fix.snippet, ch.fix.snippet_caption, ch.fix.snippet_lang)}` : '';
+  return `<div class="check">
+    <div class="checkhead">
+      <h4>${esc(ch.name)}</h4>
+      <span class="pill p-${ch.status}">${ch.status} · ${ch.score}%</span>
+      ${ch.impact ? `<span class="tag gain">+${ch.impact} pts if fixed</span>`:''}
+    </div>
+    <p class="mean">${esc(ch.plain_english)}</p>
+    ${jargon}
+    <table class="ev">${ev}</table>
+    ${fix}</div>`;
+}
+
+function snippet(code, cap, lang){
+  if(!code) return '';
+  return `<div class="snip">
+    <div class="cap"><span>${esc(cap || lang || 'snippet')}</span>
+      <button class="copy" data-code="${esc(code)}">Copy</button></div>
+    <pre>${esc(code)}</pre></div>`;
+}
+
+function bindCopy(){
+  document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
+    try{ await navigator.clipboard.writeText(b.dataset.code);
+      b.textContent = 'Copied'; setTimeout(()=>b.textContent='Copy', 1400);
+    }catch{ b.textContent = 'Press ⌘C'; }
+  });
+}
+
+$('#expandall').onclick = () => {
+  const open = [...document.querySelectorAll('details.cat')].some(d => !d.open);
+  document.querySelectorAll('details.cat').forEach(d => d.open = open);
+  $('#expandall').textContent = open ? 'Collapse every check' : 'Open every check';
+};
+</script>
+</body>
+</html>
