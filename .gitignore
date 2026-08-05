@@ -6,3 +6,4 @@ backend/reports/*.json
 backend/reports/*.pdf
 !backend/reports/.gitkeep
 .DS_Store
+backend/.env.example
