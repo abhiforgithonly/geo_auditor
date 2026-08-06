@@ -26,7 +26,11 @@ app = FastAPI(title="GEO Auditor", version="1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                    allow_headers=["*"])
 
-FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+# Works whether frontend/ sits beside backend/ (repo layout) or inside it (some
+# deploy setups flatten the tree). Falls back to the repo layout if neither exists.
+_HERE = Path(__file__).resolve().parent
+FRONTEND = next((c for c in (_HERE.parent / "frontend", _HERE / "frontend")
+                 if (c / "index.html").exists()), _HERE.parent / "frontend")
 JOBS: dict[str, dict] = {}
 
 
