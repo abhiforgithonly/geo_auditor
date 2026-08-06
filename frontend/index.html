@@ -270,8 +270,10 @@ footer{padding:30px 0;color:var(--mute);font-size:13px;border-top:1px solid var(
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// Works whether you open this file directly or let the API serve it at :8000
-const API = (location.protocol === 'file:' || location.port !== '8000') ? 'http://127.0.0.1:8000' : '';
+// Served over http(s) — including on Render — the API is same-origin, so use a
+// relative path. Only when the file is opened straight off disk (file://) do we
+// need to point at a locally running server.
+const API = location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
 
 document.querySelectorAll('.samples button').forEach(b =>
   b.onclick = () => { $('#url').value = b.dataset.u; start(); });
