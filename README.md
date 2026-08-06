@@ -182,20 +182,6 @@ originally pinned specific IDs; one was delisted within 24 hours. The free roste
 constantly, and runtime discovery is the only version of this that still works for someone
 cloning the repo next month.
 
-## What I deliberately did not check
-
-- **Rank tracking / share-of-voice over time.** Needs scheduled runs and storage. The single
-  most valuable next feature, and the reason a database eventually becomes necessary.
-- **Core Web Vitals, mobile usability, broken-link crawls.** Classic SEO. Real, but not what
-  makes an engine cite you, and every existing tool already does them.
-- **Backlink profiles.** Requires a paid index (Ahrefs/Semrush) and correlates weakly with AI
-  citation compared to entity corroboration, which I check instead and can check for free.
-- **Rendering with a headless browser.** I deliberately fetch without JS, because that's what
-  the crawlers do — rendering would have hidden the exact failure I most wanted to detect.
-  Cost: sites that are pure SPAs get a thin content analysis. That's the honest result, but
-  the report should say so more loudly than it currently does.
-- **Reddit/YouTube/forum presence.** Genuinely high-leverage for AI visibility, and I cut it
-  for time, not because it's unimportant. First thing I'd add back.
 
 ---
 
@@ -220,34 +206,15 @@ cloning the repo next month.
 
 ## Limitations
 
-**Measurement**
 
-- Recall mode cannot tell you whether engines cite your site today. Only live mode can.
-- Two models is a small sample. A business could be absent from both and present in a third.
-- Competitor extraction in recall mode reads bolded names and "such as" phrasing out of prose.
-  Good, not perfect; live mode uses actual cited domains instead.
-- Buyer questions are LLM-generated, so two runs of the same site can be scored against slightly
-  different questions. Comparable within a run, not across runs.
+Four things this does not do, stated up front so nothing in the report is over-read:
 
-**Coverage**
+Recall mode measures memory, not live retrieval. It tells you whether AI models know your business exists; it cannot tell you whether an engine cites your site today. Live mode does that and is a one-line config change (PROBE_MODE=live) once credits are available. The report names which mode ran and never conflates the two.
+It samples, it does not crawl. Up to 8 pages, ranked by path hints. Enough to characterise a small business site; not a full-site audit for a 10,000-page domain.
+No JavaScript rendering — deliberately. That is what the AI crawlers do, and rendering would have hidden the single failure I most wanted to detect. The cost is that a pure SPA gets a thin content analysis, which is the honest result but reads the same as a genuinely thin site.
+The weightings are argued, not measured. They come from reading the field and testing against real sites, not from a dataset correlating each factor with citation rates — nobody has that dataset yet. Every weight is declared in config.py and printed in the report, so they are easy to disagree with and easy to change.
 
-- Reads up to 8 pages, chosen by a path-hint ranking. A large site is sampled, not crawled.
-- No JavaScript rendering, by design — so single-page apps get a thin analysis. That reflects
-  what a crawler sees, but the report does not distinguish "thin site" from "site whose content
-  is behind JS" as loudly as it should.
-- Results vary slightly between runs on sites that serve different homepage links per request.
-
-**Operational**
-
-- Free-tier OpenRouter allows 50 requests/day account-wide (1,000 after any $10 purchase). An
-  audit costs about 8. The tool detects a daily-quota 429, stops retrying, and labels the check
-  as quota-limited rather than reporting it as a finding about the website.
-- Jobs are held in memory; a restart loses in-progress audits. Fine for a local tool, and the
-  first thing to change if this were deployed for real.
-- The weightings are my judgement, informed by reading and by poking at engines — not by
-  measured correlation with citation rates. Nobody has that dataset yet. They are defensible,
-  not empirical.
-
+Operationally: free-tier OpenRouter allows 50 requests/day account-wide and an audit costs about 8, so the tool detects a quota 429 and labels the check as quota-limited rather than reporting it as a finding about the website. Jobs are held in memory, so a restart loses in-progress audits.
 ## Features
 
 **Audits any public website from a URL alone.** No signup, no API keys for the site being
